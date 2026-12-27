@@ -23,8 +23,8 @@ jobs:
           page = read()
           asset = next(a for a in page['assets'] if a['name']=='XaNa-Hub-Setup.exe')
           body = page['body']
-          pattern = r'(?m)^\*\*Setup downloads · [0-9]+\*\* <!-- xana-setup-count -->(?=\r?$)'
-          line = '**Setup downloads · %d** <!-- xana-setup-count -->' % asset['download_count']
+          pattern = r'(?m)^\*\*(?:Setup downloads|Total Downloads) · [0-9]+\*\* <!-- xana-setup-count -->(?=\r?$)'
+          line = '**Total Downloads · %d** <!-- xana-setup-count -->' % asset['download_count']
           updated, matches = re.subn(pattern, line, body)
           if matches != 1:
               raise SystemExit('Use Refresh GitHub page in the editor first.')
