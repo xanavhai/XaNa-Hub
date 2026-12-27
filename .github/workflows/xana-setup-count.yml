@@ -1,0 +1,33 @@
+name: XaNa setup download count
+on:
+  schedule:
+    - cron: '8,23,38,53 * * * *'
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency: xana-setup-counter
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Update the setup count in the stable release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: python
+        run: |
+          import json, os, re, subprocess
+          path = 'repos/' + os.environ['GITHUB_REPOSITORY'] + '/releases/'
+          def read():
+              return json.loads(subprocess.check_output(['gh','api',path+'tags/stable']))
+          page = read()
+          asset = next(a for a in page['assets'] if a['name']=='XaNa-Hub-Setup.exe')
+          body = page['body']
+          pattern = r'(?m)^\*\*Setup downloads · [0-9]+\*\* <!-- xana-setup-count -->(?=\r?$)'
+          line = '**Setup downloads · %d** <!-- xana-setup-count -->' % asset['download_count']
+          updated, matches = re.subn(pattern, line, body)
+          if matches != 1:
+              raise SystemExit('Use Refresh GitHub page in the editor first.')
+          if updated != body and read()['body'] == body:
+              subprocess.run(['gh','api','--method','PATCH',path+str(page['id']),'--input','-','--silent'],
+                             input=json.dumps({'body':updated}).encode(),check=True)
