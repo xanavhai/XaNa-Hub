@@ -1,4 +1,4 @@
-name: XaNa setup download count
+name: XaNa total EXE downloads
 on:
   schedule:
     - cron: '8,23,38,53 * * * *'
@@ -11,7 +11,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 3
     steps:
-      - name: Update the setup count in the stable release
+      - name: Update total EXE downloads in the stable release
         env:
           GH_TOKEN: ${{ github.token }}
         shell: python
@@ -21,10 +21,16 @@ jobs:
           def read():
               return json.loads(subprocess.check_output(['gh','api',path+'tags/stable']))
           page = read()
-          asset = next(a for a in page['assets'] if a['name']=='XaNa-Hub-Setup.exe')
+          marker = re.search(r'(?m)^<!-- xana-count-v1 ([0-9]+) ([0-9:,]+) -->\r?$',page['body'])
+          before = dict(pair.split(':') for pair in marker[2].split(',')) if marker else {}
+          assets = [a for a in page['assets'] if re.fullmatch(r'(XaNa-Hub-Setup|hub-[0-9]{18})\.exe',a['name'],re.I)]
+          if not any(a['name']=='XaNa-Hub-Setup.exe' for a in assets):
+              raise SystemExit('Setup missing')
+          total = int(marker[1]) if marker else 0
+          total += sum(max(0,a['download_count']-int(before.get(str(a['id']),0))) for a in assets)
           body = page['body']
           pattern = r'(?m)^\*\*(?:Setup downloads|Total Downloads) · [0-9]+\*\* <!-- xana-setup-count -->(?=\r?$)'
-          line = '**Total Downloads · %d** <!-- xana-setup-count -->' % asset['download_count']
+          line = '**Total Downloads · %d** <!-- xana-setup-count -->' % total
           updated, matches = re.subn(pattern, line, body)
           if matches != 1:
               raise SystemExit('Use Refresh GitHub page in the editor first.')
